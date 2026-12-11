@@ -10,10 +10,8 @@
 <style>
 /* Tally sheet behind a market stall: one card per critter, the count big, berry when running low.
    Works offline on the phone; syncs with the Fidget Stock program on the PC over home Wi-Fi. */
-:root{color-scheme:light dark;
---bg:light-dark(#ffe4ee,#22121f);--card:light-dark(#fff,#341b30);--ink:light-dark(#3a1830,#fbe6f1);
---soft:light-dark(#8a5a78,#d3a9c4);--line:light-dark(#f6c3d6,#4d2946);--lil:light-dark(#e9dcff,#3d2a5c);
---lilink:light-dark(#4b2d86,#d9c8ff);--berry:light-dark(#c2185b,#ff6fa5);--btn:light-dark(#ffd0e1,#4a2443)}
+:root{color-scheme:light;--bg:#ffe4ee;--card:#fff;--ink:#3a1830;--soft:#8a5a78;--line:#f6c3d6;--lil:#e9dcff;--lilink:#4b2d86;--berry:#c2185b;--btn:#ffd0e1}
+@media(prefers-color-scheme:dark){:root{color-scheme:dark;--bg:#22121f;--card:#341b30;--ink:#fbe6f1;--soft:#d3a9c4;--line:#4d2946;--lil:#3d2a5c;--lilink:#d9c8ff;--berry:#ff6fa5;--btn:#4a2443}}
 *{box-sizing:border-box;min-width:0;-webkit-tap-highlight-color:transparent}
 body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 "Nunito","Segoe UI",Roboto,system-ui,sans-serif;overflow-x:clip}
 h1,h2,.num{font-family:"Fredoka","Segoe UI",Roboto,system-ui,sans-serif;font-weight:700}
@@ -50,7 +48,7 @@ h2 small{font:700 14px "Nunito","Segoe UI",sans-serif;color:var(--soft)}
 .empty{background:var(--card);border-radius:18px;padding:28px 20px;text-align:center;color:var(--soft);margin-top:16px}
 .empty strong{display:block;color:var(--ink);font-size:18px;margin-bottom:4px}
 footer{display:flex;flex-wrap:wrap;gap:8px;margin-top:28px;align-items:center;color:var(--soft);font-size:14px}
-.veil{position:fixed;inset:0;background:rgb(40 10 30/.45);display:none;align-items:end;justify-content:center;z-index:20}
+.veil{position:fixed;top:0;left:0;right:0;bottom:0;background:rgba(40,10,30,.45);display:none;align-items:end;justify-content:center;z-index:20}
 .veil.on{display:flex}
 .sheet{background:var(--card);width:min(520px,100%);border-radius:24px 24px 0 0;padding:20px 20px max(20px,env(safe-area-inset-bottom));display:grid;gap:12px;max-height:92vh;overflow:auto}
 @media(min-width:600px){.veil{align-items:center}.sheet{border-radius:24px}}
