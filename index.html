@@ -29,6 +29,10 @@ input:focus-visible,button:focus-visible{outline:3px solid var(--berry);outline-
 button{font:inherit;font-weight:700;cursor:pointer;border:0;border-radius:14px;min-height:44px;color:var(--ink);background:var(--btn);padding:0 16px}
 button:disabled{opacity:.4;cursor:default}
 .add{background:var(--berry);color:#fff;white-space:nowrap}
+.tabs{display:flex;gap:4px;overflow-x:auto;scrollbar-width:none;border-bottom:2px solid var(--line);margin:0 -2px}
+.tab{flex:none;background:none;border-radius:12px 12px 0 0;padding:0 14px;min-height:46px;font:700 17px "Fredoka","Segoe UI",sans-serif;color:var(--soft);border-bottom:4px solid transparent;margin-bottom:-2px}
+.tab[aria-selected=true]{color:var(--berry);border-bottom-color:var(--berry)}
+.tab .c{font:600 13px "Nunito","Segoe UI",sans-serif;opacity:.8;margin-left:4px}
 .chips{display:flex;gap:6px;overflow-x:auto;padding-bottom:2px;scrollbar-width:none}
 .chip{flex:none;min-height:38px;border-radius:99px;padding:0 14px;background:var(--card);border:2px solid var(--line);font-size:15px}
 .chip[aria-pressed=true]{background:var(--lilink);border-color:var(--lilink);color:var(--card)}
@@ -37,7 +41,14 @@ h2{font-size:20px;margin:22px 0 8px;display:flex;gap:10px;align-items:baseline}
 h2 small{font:700 14px "Nunito","Segoe UI",sans-serif;color:var(--soft)}
 .grid{display:grid;gap:8px}
 @media(min-width:900px){.grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
-.item{display:flex;align-items:center;gap:10px;background:var(--card);border-radius:18px;padding:8px 8px 8px 16px;box-shadow:0 2px 0 var(--line)}
+.item{display:flex;align-items:center;gap:10px;background:var(--card);border-radius:18px;padding:8px;box-shadow:0 2px 0 var(--line)}
+.ph{width:56px;height:56px;flex:none;padding:0;border-radius:14px;overflow:hidden;background:var(--bg);color:var(--soft);font-size:22px;font-weight:500}
+.ph img{width:100%;height:100%;object-fit:cover;display:block}
+.fph{display:flex;gap:12px;align-items:center}
+.fph .ph{width:96px;height:96px;border-radius:18px;font-size:14px}
+.fph .acts{justify-content:flex-start}
+.fph .acts button{min-height:40px;font-size:15px}
+.big-ph{width:100%;max-height:70vh;object-fit:contain;border-radius:16px;background:var(--bg)}
 .nm{flex:1;text-align:left;background:none;padding:4px 0;min-height:44px;border-radius:8px}
 .nm span{display:block;font-size:17px;line-height:1.25}
 .nm em{display:block;font-style:normal;font-weight:500;font-size:13px;color:var(--soft)}
@@ -75,6 +86,7 @@ textarea{font:14px/1.4 ui-monospace,monospace;width:100%;min-height:200px;border
  <button class="pill" id="pill">…</button>
 </header>
 <div class="bar">
+ <nav class="tabs" id="tabs" role="tablist" aria-label="Categories"></nav>
  <div class="row1"><input id="q" type="search" placeholder="Search fidgets" aria-label="Search fidgets" autocomplete="off"><button class="add" id="addBtn">+ Add</button></div>
  <div class="chips" id="chips" role="toolbar" aria-label="Filter"></div>
 </div>
@@ -87,9 +99,16 @@ textarea{font:14px/1.4 ui-monospace,monospace;width:100%;min-height:200px;border
 
 <div class="veil" id="veil"><form class="sheet" id="form" autocomplete="off">
  <h3 id="fTitle">Add a fidget</h3>
+ <div class="fph"><div class="ph" id="fPh"></div><div class="acts">
+  <button type="button" id="fCam" hidden>Take photo</button><button type="button" id="fPick">Choose photo</button><button type="button" class="del" id="fNoPh" hidden>Remove</button>
+ </div></div>
+ <input type="file" id="inCam" accept="image/*" capture="environment" hidden><input type="file" id="inPick" accept="image/*" hidden>
  <label>Name<input id="fName" required maxlength="60" placeholder="e.g. Axolotl"></label>
- <label>Product line<input id="fCat" list="cats" required maxlength="40" placeholder="e.g. Wiggle critters"></label>
- <datalist id="cats"></datalist>
+ <div class="two">
+  <label>Category<input id="fType" list="types" required maxlength="30" placeholder="e.g. Clickers"></label>
+  <label>Product line (optional)<input id="fCat" list="cats" maxlength="40" placeholder="e.g. Wiggle critters"></label>
+ </div>
+ <datalist id="types"></datalist><datalist id="cats"></datalist>
  <div class="two">
   <label>How many in stock<input id="fQty" type="number" inputmode="numeric" min="0" step="1" value="0"></label>
   <label>Warn me at or below<input id="fLow" type="number" inputmode="numeric" min="0" step="1" value="3"></label>
@@ -114,6 +133,12 @@ textarea{font:14px/1.4 ui-monospace,monospace;width:100%;min-height:200px;border
  <p class="note" id="sState"></p>
  <div class="acts"><button type="button" id="sClose">Close</button><button class="save" type="submit" id="sGo">Save and sync now</button></div>
 </form></div>
+
+<div class="veil" id="pveil"><div class="sheet">
+ <h3 id="pName"></h3>
+ <img class="big-ph" id="pImg" alt="">
+ <div class="acts"><button id="pEdit">Edit</button><button class="save" id="pClose">Close</button></div>
+</div></div>
 
 <div class="veil" id="cveil"><div class="sheet">
  <h3>Stock list</h3>
@@ -142,13 +167,17 @@ let base=ls.get('fs.base',{}),queue=ls.get('fs.queue',[]),cfg=ls.get('fs.cfg',{a
 let device=ls.get('fs.device','');if(!device){device=(NATIVE?'phone-':'pc-')+Math.random().toString(36).slice(2,8);ls.set('fs.device',device)}
 const rid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,8);
 const num=v=>{const n=Math.floor(Number(v));return Number.isFinite(n)&&n>=0?n:0};
-const clean=d=>({name:String(d.name||'Unnamed').slice(0,60),cat:String(d.cat||'Other').slice(0,40),qty:num(d.qty),low:num(d.low??3),at:Number(d.at)||0});
+const TYPES=['Articulated','Clickers','Worry stones','Magnets'];
+const GUESS={'wiggle critters':'Articulated','kawaii critters':'Articulated','chunky critters':'Articulated','cozy clickers':'Clickers','critter magnets':'Magnets','worry stones':'Worry stones'};
+const guessType=c=>GUESS[String(c||'').toLowerCase()]||'Other';
+const clean=d=>({name:String(d.name||'Unnamed').slice(0,60),cat:String(d.cat||d.type||'Other').slice(0,40),type:String(d.type||guessType(d.cat)).slice(0,30),qty:num(d.qty),low:num(d.low??3),at:Number(d.at)||0,ph:typeof d.ph==='string'?d.ph.slice(0,40):''});
 
 function applyOp(items,o){
  if(o.t==='add'){items[o.id]=clean(o.data)}
  else if(o.t==='delta'){const it=items[o.id];if(it){it.qty=Math.max(0,it.qty+o.d);it.at=o.at}}
  else if(o.t==='edit'){items[o.id]=clean({...(items[o.id]||{}),...o.data,at:o.at})}
  else if(o.t==='del'){delete items[o.id]}
+ else if(o.t==='photo'){if(items[o.id])items[o.id].ph=o.v}
 }
 function view(){const items={};for(const[k,v]of Object.entries(base))items[k]=clean(v);for(const o of queue)applyOp(items,o);
  return Object.entries(items).map(([id,v])=>({...v,id}))}
@@ -180,7 +209,7 @@ async function sync(){
   base=res.items;const done=new Set(sent.map(o=>o.oid));queue=queue.filter(o=>!done.has(o.oid));
   ls.set('fs.base',base);ls.set('fs.queue',queue);lastOk=Date.now();ls.set('fs.last',lastOk);syncErr='';
  }catch(e){syncErr=e&&e.status===403?'code':'reach'}
- finally{syncing=false;render();if(again||(!syncErr&&queue.length)){again=false;soon(400)}}
+ finally{syncing=false;render();if(!syncErr)getPhotos();if(again||(!syncErr&&queue.length)){again=false;soon(400)}}
 }
 const ago=t=>{if(!t)return'never';const m=Math.round((Date.now()-t)/60000);if(m<1)return'just now';if(m<60)return m+' min ago';const h=Math.round(m/60);if(h<24)return h+' h ago';const d=Math.round(h/24);return d<30?d+' d ago':new Date(t).toLocaleDateString('en-AU')};
 function setPill(){const p=$('pill');let t,bad=false;const n=queue.length;
@@ -194,28 +223,67 @@ function setPill(){const p=$('pill');let t,bad=false;const n=queue.length;
  if(st)st.textContent=(syncErr==='code'?'The code was not accepted. Check it on the PC. ':syncErr==='reach'?(ONPC?'The Fidget Stock program on this PC is not running. ':'Can\'t reach the PC right now. Is Fidget Stock open on it, and is your phone on the home Wi-Fi? '):'')+`Last synced ${ago(lastOk)}.`+(n?` ${n} change${n>1?'s':''} waiting to sync.`:'');
 }
 
+// ---- photos: kept in IndexedDB on this device, copied from the PC when missing ----
+const pics=new Map();let idb=null;
+const idbReady=new Promise(res=>{try{const r=indexedDB.open('fidget-photos',1);r.onupgradeneeded=()=>r.result.createObjectStore('p');
+ r.onsuccess=()=>{idb=r.result;const t=idb.transaction('p').objectStore('p').openCursor();t.onsuccess=()=>{const c=t.result;if(c){pics.set(c.key,c.value);c.continue()}else res()};t.onerror=()=>res()};r.onerror=()=>res()}catch{res()}});
+function keepPic(id,v,url){if(url)pics.set(id,{v,url});else pics.delete(id);
+ try{const st=idb.transaction('p','readwrite').objectStore('p');url?st.put({v,url},id):st.delete(id)}catch{}}
+function picUrl(it){if(!it.ph)return'';const c=pics.get(it.id);if(c&&c.v===it.ph)return c.url;
+ return SERVED?'/photo/'+encodeURIComponent(it.id)+'.jpg?v='+encodeURIComponent(it.ph):''}
+let getting=false;
+async function getPhotos(){
+ if(getting||SERVED||!target())return;getting=true;await idbReady;
+ try{for(const it of Object.entries(base).map(([id,v])=>({...v,id}))){
+  if(!it.ph||(pics.get(it.id)||{}).v===it.ph)continue;
+  if(queue.some(o=>o.t==='photo'&&o.id===it.id))continue;
+  const url=target()+'/photo/'+encodeURIComponent(it.id)+'.jpg?v='+encodeURIComponent(it.ph);
+  const headers={'X-Key':(cfg.key||'').trim().toUpperCase()};let data='';
+  if(Http){const r=await Http.request({url,method:'GET',headers,responseType:'blob',connectTimeout:4000,readTimeout:15000});if(r.status!==200)continue;data='data:image/jpeg;base64,'+String(r.data).replace(/^data:[^,]*,/,'')}
+  else{const r=await fetch(url,{headers});if(!r.ok)continue;const b=await r.blob();data=await new Promise(ok=>{const f=new FileReader();f.onload=()=>ok(f.result);f.readAsDataURL(b)})}
+  keepPic(it.id,it.ph,data);render();
+ }
+ for(const id of [...pics.keys()])if(!base[id]&&!queue.some(o=>o.id===id))keepPic(id,'','');
+ }catch{}finally{getting=false}
+}
+function shrink(file){return new Promise((ok,bad)=>{const u=URL.createObjectURL(file);const im=new Image();
+ im.onload=()=>{const m=640,k=Math.min(1,m/Math.max(im.naturalWidth,im.naturalHeight));const c=document.createElement('canvas');
+  c.width=Math.round(im.naturalWidth*k);c.height=Math.round(im.naturalHeight*k);c.getContext('2d').drawImage(im,0,0,c.width,c.height);URL.revokeObjectURL(u);ok(c.toDataURL('image/jpeg',.8))};
+ im.onerror=()=>{URL.revokeObjectURL(u);bad()};im.src=u})}
+function setPhoto(id,url){const v=url?rid():'';keepPic(id,v,url);push(url?{t:'photo',id,v,img:url}:{t:'photo',id,v:''})}
+
 // ---- screen ----
-let filter='all',editId=null;
+let tab=ls.get('fs.tab','all'),filter='all',editId=null;
 function render(){
  const all=view();const total=all.reduce((s,i)=>s+i.qty,0),lows=all.filter(i=>i.qty<=i.low).length;
  $('sum').innerHTML=`<b>${total}</b> pieces · <b>${all.length}</b> designs · <span class="lw">${lows} running low</span>`;
- const cats=[...new Set(all.map(i=>i.cat))].sort((a,b)=>a.localeCompare(b));
- $('cats').innerHTML=cats.map(c=>`<option value="${esc(c)}">`).join('');
+ const types=[...TYPES,...[...new Set(all.map(i=>i.type))].filter(t=>!TYPES.includes(t)).sort((a,b)=>a.localeCompare(b))];
+ if(tab!=='all'&&!types.includes(tab))tab='all';
+ $('types').innerHTML=types.map(t=>`<option value="${esc(t)}">`).join('');
+ const pieces=a=>a.reduce((s,i)=>s+i.qty,0);
+ const tb=(k,l,a)=>`<button class="tab" role="tab" data-t="${esc(k)}" aria-selected="${tab===k}">${esc(l)}<span class="c">${pieces(a)}</span></button>`;
+ $('tabs').innerHTML=tb('all','All',all)+types.map(t=>tb(t,t,all.filter(i=>i.type===t))).join('');
+ const inTab=tab==='all'?all:all.filter(i=>i.type===tab);
+ const cats=[...new Set(inTab.map(i=>i.cat))].sort((a,b)=>a.localeCompare(b));
+ $('cats').innerHTML=[...new Set(all.map(i=>i.cat))].map(c=>`<option value="${esc(c)}">`).join('');
  if(filter!=='all'&&filter!=='low'&&!cats.includes(filter))filter='all';
  const chip=(k,l,c)=>`<button class="chip" data-f="${esc(k)}" aria-pressed="${filter===k}">${esc(l)}<span class="c">${c}</span></button>`;
- $('chips').innerHTML=chip('all','All',all.length)+chip('low','Running low',lows)+cats.map(c=>chip(c,c,all.filter(i=>i.cat===c).length)).join('');
+ const tlows=inTab.filter(i=>i.qty<=i.low).length;
+ $('chips').innerHTML=chip('all','All',inTab.length)+chip('low','Running low',tlows)+(cats.length>1?cats.map(c=>chip(c,c,inTab.filter(i=>i.cat===c).length)).join(''):'');
  const q=$('q').value.trim().toLowerCase();
- const show=all.filter(i=>(filter==='all'||(filter==='low'?i.qty<=i.low:i.cat===filter))&&(!q||(i.name+' '+i.cat).toLowerCase().includes(q)));
- const groups=[];for(const c of cats){const g=show.filter(i=>i.cat===c).sort((a,b)=>a.name.localeCompare(b.name));if(g.length)groups.push([c,g])}
+ const show=inTab.filter(i=>(filter==='all'||(filter==='low'?i.qty<=i.low:i.cat===filter))&&(!q||(i.name+' '+i.cat+' '+i.type).toLowerCase().includes(q)));
+ const groups=[];for(const c of [...new Set(show.map(i=>i.cat))].sort((a,b)=>a.localeCompare(b))){const g=show.filter(i=>i.cat===c).sort((a,b)=>a.name.localeCompare(b.name));if(g.length)groups.push([c,g])}
  const f=document.activeElement&&document.activeElement.closest&&document.activeElement.closest('[data-id]');const fk=f&&[f.dataset.id,f.dataset.a];
- if(!all.length)$('list').innerHTML=`<div class="empty"><strong>No fidgets yet</strong>${NATIVE&&!cfg.addr?'Tap “Link to computer” to bring in your stock from the PC, or tap “+ Add”.':'Tap “+ Add” to start your stock list.'}</div>`;
+ if(all.length&&!inTab.length)$('list').innerHTML=`<div class="empty"><strong>No ${esc(tab.toLowerCase())} yet</strong>Tap “+ Add” to add one to this tab.</div>`;
+ else if(!all.length)$('list').innerHTML=`<div class="empty"><strong>No fidgets yet</strong>${NATIVE&&!cfg.addr?'Tap “Link to computer” to bring in your stock from the PC, or tap “+ Add”.':'Tap “+ Add” to start your stock list.'}</div>`;
  else if(!groups.length)$('list').innerHTML=`<div class="empty"><strong>Nothing matches</strong>${filter==='low'?'Nothing is running low. Nice!':'Try another search or filter.'}</div>`;
  else $('list').innerHTML=groups.map(([c,g])=>`<h2>${esc(c)} <small>${g.reduce((s,i)=>s+i.qty,0)} pieces</small></h2><div class="grid">${g.map(row).join('')}</div>`).join('');
  if(fk){const el=[...document.querySelectorAll('[data-id]')].find(e=>e.dataset.id===fk[0]&&e.dataset.a===fk[1]);el&&el.focus({preventScroll:true})}
  setPill();
 }
-function row(it){const q=it.qty,low=q<=it.low,id=esc(it.id);
+function row(it){const q=it.qty,low=q<=it.low,id=esc(it.id),pu=picUrl(it);
  return `<div class="item${low?' low':''}">
+ <button class="ph" data-id="${id}" data-a="${pu?'view':'edit'}" aria-label="${pu?'Photo of ':'Add a photo of '}${esc(it.name)}">${pu?`<img src="${esc(pu)}" alt="" loading="lazy">`:'📷'}</button>
  <button class="nm" data-id="${id}" data-a="edit"><span>${esc(it.name)}${q===0?'<i class="tag">Out</i>':low?'<i class="tag">Low</i>':''}</span><em>Warn at ${it.low}${it.at?' · changed '+ago(it.at):''}</em></button>
  <button class="step" data-id="${id}" data-a="dec" aria-label="One less ${esc(it.name)}"${q===0?' disabled':''}>−</button>
  <button class="num" data-id="${id}" data-a="edit" aria-label="${q} in stock, edit">${q}</button>
@@ -228,14 +296,19 @@ function bump(id,d){const it=view().find(i=>i.id===id);if(!it||(d<0&&it.qty===0)
  const n=[...document.querySelectorAll('.num')].find(e=>e.dataset.id===id);if(n){n.classList.remove('bump');void n.offsetWidth;n.classList.add('bump')}
 }
 
-const sheets=['veil','sveil','cveil'];
+const sheets=['veil','sveil','cveil','pveil'];
 const anyOpen=()=>sheets.some(s=>$(s).classList.contains('on'));
 const closeAll=()=>{sheets.forEach(s=>$(s).classList.remove('on'));editId=null};
+let formPic;
+function showFormPic(u){$('fPh').innerHTML=u?`<img src="${esc(u)}" alt="">`:'No photo';$('fNoPh').hidden=!u;$('fPick').textContent=u?'Change photo':'Choose photo'}
+async function pickedFile(inp){const f=inp.files&&inp.files[0];inp.value='';if(!f)return;
+ try{formPic=await shrink(f);showFormPic(formPic)}catch{$('fErr').textContent="That picture couldn't be opened.";$('fErr').hidden=false}}
 function openForm(id){
  editId=id;const it=id?view().find(i=>i.id===id):null;
  $('fTitle').textContent=it?'Edit '+it.name:'Add a fidget';
- $('fName').value=it?it.name:'';$('fCat').value=it?it.cat:(filter!=='all'&&filter!=='low'?filter:'');
+ $('fName').value=it?it.name:'';$('fType').value=it?it.type:(tab!=='all'?tab:'');$('fCat').value=it?it.cat:(filter!=='all'&&filter!=='low'?filter:'');
  $('fQty').value=it?it.qty:0;$('fLow').value=it?it.low:3;$('fDel').hidden=!it;$('fErr').hidden=true;
+ formPic=undefined;showFormPic(it?picUrl(it):'');
  $('veil').classList.add('on');if(!NATIVE)setTimeout(()=>(it?$('fQty'):$('fName')).focus(),30);
 }
 async function openLink(){
@@ -248,7 +321,8 @@ let undoFn=null,tt=null;
 function toast(msg,undo){$('tMsg').textContent=msg;undoFn=undo;$('tUndo').hidden=!undo;$('toast').classList.add('on');clearTimeout(tt);tt=setTimeout(()=>$('toast').classList.remove('on'),6000)}
 
 $('list').addEventListener('click',e=>{const b=e.target.closest('[data-a]');if(!b)return;const id=b.dataset.id;
- if(b.dataset.a==='inc')bump(id,1);else if(b.dataset.a==='dec')bump(id,-1);else openForm(id)});
+ if(b.dataset.a==='inc')bump(id,1);else if(b.dataset.a==='dec')bump(id,-1);else if(b.dataset.a==='view')openView(id);else openForm(id)});
+$('tabs').addEventListener('click',e=>{const b=e.target.closest('[data-t]');if(b){tab=b.dataset.t;filter='all';ls.set('fs.tab',tab);render();window.scrollTo(0,0)}});
 $('chips').addEventListener('click',e=>{const b=e.target.closest('[data-f]');if(b){filter=b.dataset.f;render()}});
 $('q').addEventListener('input',render);
 $('addBtn').addEventListener('click',()=>openForm(null));
@@ -257,14 +331,15 @@ $('fCancel').addEventListener('click',closeAll);$('sClose').addEventListener('cl
 for(const s of sheets)$(s).addEventListener('click',e=>{if(e.target===$(s))closeAll()});
 document.addEventListener('keydown',e=>{if(e.key==='Escape')closeAll()});
 $('form').addEventListener('submit',e=>{e.preventDefault();
- const name=$('fName').value.trim(),cat=$('fCat').value.trim();
- if(!name||!cat){$('fErr').textContent='Give it a name and a product line.';$('fErr').hidden=false;return}
- const data={name,cat,qty:num($('fQty').value),low:num($('fLow').value)};
- if(editId)push({t:'edit',id:editId,data});else{push({t:'add',id:rid(),data});toast('Added '+name,null)}
+ const name=$('fName').value.trim(),type=$('fType').value.trim(),cat=$('fCat').value.trim()||type;
+ if(!name||!type){$('fErr').textContent='Give it a name and a category.';$('fErr').hidden=false;return}
+ const data={name,type,cat,qty:num($('fQty').value),low:num($('fLow').value)};
+ let id=editId;if(id)push({t:'edit',id,data});else{id=rid();push({t:'add',id,data});toast('Added '+name,null)}
+ if(formPic!==undefined)setPhoto(id,formPic);
  closeAll();
 });
 $('fDel').addEventListener('click',()=>{const it=view().find(i=>i.id===editId);if(!it)return;
- const keep={name:it.name,cat:it.cat,qty:it.qty,low:it.low};closeAll();push({t:'del',id:it.id});
+ const keep={name:it.name,cat:it.cat,qty:it.qty,low:it.low,ph:it.ph};closeAll();push({t:'del',id:it.id});
  toast('Deleted '+it.name,()=>push({t:'add',id:it.id,data:keep}));
 });
 $('tUndo').addEventListener('click',()=>{undoFn&&undoFn();undoFn=null;$('toast').classList.remove('on')});
@@ -273,13 +348,21 @@ $('sform').addEventListener('submit',e=>{e.preventDefault();
  syncErr='';sync();
 });
 $('copyBtn').addEventListener('click',async()=>{
- const all=view();const cats=[...new Set(all.map(i=>i.cat))].sort((a,b)=>a.localeCompare(b));
+ const all=view();const by=(a,k)=>[...new Set(a.map(i=>i[k]))].sort((x,y)=>x.localeCompare(y));
  let txt='Fidget stock, '+new Date().toLocaleDateString('en-AU')+'\n';
- for(const c of cats){txt+='\n'+c+'\n';for(const i of all.filter(x=>x.cat===c).sort((a,b)=>a.name.localeCompare(b.name)))txt+=`  ${i.name}: ${i.qty}${i.qty<=i.low?'  (low)':''}\n`}
+ for(const t of by(all,'type')){const ta=all.filter(i=>i.type===t);txt+='\n'+t.toUpperCase()+'\n';
+ for(const c of by(ta,'cat')){txt+=c+'\n';for(const i of ta.filter(x=>x.cat===c).sort((a,b)=>a.name.localeCompare(b.name)))txt+=`  ${i.name}: ${i.qty}${i.qty<=i.low?'  (low)':''}\n`}}
  txt+=`\nTotal: ${all.reduce((s,i)=>s+i.qty,0)} pieces\n`;
  try{await navigator.clipboard.writeText(txt);toast('Stock list copied',null)}catch{$('ctext').value=txt;$('cveil').classList.add('on')}
 });
 $('cClose').addEventListener('click',closeAll);
+$('fCam').hidden=!NATIVE;
+$('fCam').addEventListener('click',()=>$('inCam').click());$('fPick').addEventListener('click',()=>$('inPick').click());
+$('inCam').addEventListener('change',e=>pickedFile(e.target));$('inPick').addEventListener('change',e=>pickedFile(e.target));
+$('fNoPh').addEventListener('click',()=>{formPic='';showFormPic('')});
+let viewId=null;
+function openView(id){const it=view().find(i=>i.id===id);if(!it)return;viewId=id;$('pName').textContent=it.name;$('pImg').src=picUrl(it);$('pveil').classList.add('on')}
+$('pClose').addEventListener('click',closeAll);$('pEdit').addEventListener('click',()=>{const id=viewId;closeAll();openForm(id)});
 
 // Phone: Back closes a sheet first, then leaves the app. Sync when the app comes back.
 if(CapApp){
@@ -289,7 +372,7 @@ if(CapApp){
 document.addEventListener('visibilitychange',()=>{if(!document.hidden)sync()});
 setInterval(()=>{if(!document.hidden&&!anyOpen())sync()},SERVED?4000:20000);
 setInterval(()=>{if(!anyOpen())render()},60000);
-render();sync();
+idbReady.then(render);render();sync();
 }
 </script>
 </body>

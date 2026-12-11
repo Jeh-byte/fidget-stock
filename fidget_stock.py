@@ -9,7 +9,9 @@ Changes arrive as small operations (add / delta / edit / del), each with a uniqu
 so a change resent after a dropped connection is only applied once, and +/- taps made on
 the phone and the PC at the same time both count.
 """
+import base64
 import json
+import re
 import os
 import secrets
 import shutil
@@ -29,12 +31,14 @@ DATA = HERE / "data"
 STOCK = DATA / "stock.json"
 CONFIG = DATA / "config.json"
 BACKUPS = DATA / "backups"
+PHOTOS = DATA / "photos"
 STATIC = {"/": "index.html", "/index.html": "index.html", "/manifest.webmanifest": "manifest.webmanifest"}
 TYPES = {".html": "text/html; charset=utf-8", ".png": "image/png", ".webmanifest": "application/manifest+json"}
 SEEN_MAX = 20000
 
 DATA.mkdir(exist_ok=True)
 BACKUPS.mkdir(exist_ok=True)
+PHOTOS.mkdir(exist_ok=True)
 LOCK = threading.Lock()
 last_phone = {"t": 0}
 
@@ -82,9 +86,9 @@ def as_int(v, default=0):
 
 def clean(d, old=None):
     o = dict(old or {})
-    for k in ("name", "cat"):
+    for k, n in (("name", 60), ("cat", 40), ("type", 30), ("ph", 40)):
         if k in d:
-            o[k] = str(d[k])[:60 if k == "name" else 40]
+            o[k] = str(d[k])[:n]
     for k in ("qty", "low"):
         if k in d:
             o[k] = as_int(d[k])
@@ -118,6 +122,25 @@ def apply_ops(ops):
                 items[iid] = clean(data, items.get(iid))
             elif t == "del":
                 items.pop(iid, None)
+            elif t == "photo":
+                if iid not in items:
+                    continue
+                v = str(o.get("v") or "")[:40]
+                img = str(o.get("img") or "")
+                f = photo_path(iid)
+                if v and img.startswith("data:image/jpeg;base64,"):
+                    try:
+                        raw = base64.b64decode(img.split(",", 1)[1])
+                    except Exception:
+                        continue
+                    if len(raw) > 3_000_000 or raw[:2] != bytes([0xFF, 0xD8]):
+                        continue
+                    f.write_bytes(raw)
+                    items[iid]["ph"] = v
+                elif not v:
+                    items[iid].pop("ph", None)
+                else:
+                    continue
             else:
                 continue
             if iid in items:
@@ -129,6 +152,10 @@ def apply_ops(ops):
             d["seen"] = seen[-SEEN_MAX:]
             save_stock(d)
         return items
+
+
+def photo_path(iid):
+    return PHOTOS / (re.sub(r"[^A-Za-z0-9_-]", "_", iid)[:80] + ".jpg")
 
 
 def lan_ip():
@@ -165,6 +192,14 @@ class Handler(BaseHTTPRequestHandler):
             if not self.local():
                 return self.send(403, {"error": "forbidden"})
             return self.send(200, {"addr": f"{lan_ip()}:{PORT}", "key": KEY})
+        if path.startswith("/photo/") and path.endswith(".jpg"):
+            if not self.local() and self.headers.get("X-Key", "").strip().upper() != KEY:
+                return self.send(403, {"error": "wrong code"})
+            from urllib.parse import unquote
+            f = photo_path(unquote(path[7:-4]))
+            if not f.is_file():
+                return self.send(404, b"Not found", "text/plain")
+            return self.send(200, f.read_bytes(), "image/jpeg")
         name = STATIC.get(path)
         if not name and path.startswith("/icons/") and path.count("/") == 2 and path.endswith(".png"):
             name = path[1:]
