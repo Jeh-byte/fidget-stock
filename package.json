@@ -1,0 +1,14 @@
+{
+  "name": "fidget-stock",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Fidget stock counter. Android APK built with Capacitor; syncs with the Fidget Stock PC program over home Wi-Fi.",
+  "dependencies": {
+    "@capacitor/android": "8.5.2",
+    "@capacitor/app": "8.1.1",
+    "@capacitor/core": "8.5.2"
+  },
+  "devDependencies": {
+    "@capacitor/cli": "8.5.2"
+  }
+}

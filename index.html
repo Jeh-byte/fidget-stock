@@ -1,0 +1,298 @@
+<!DOCTYPE html>
+<html lang="en-AU">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#c2185b">
+<title>Fidget Stock</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icons/icon-192.png">
+<style>
+/* Tally sheet behind a market stall: one card per critter, the count big, berry when running low.
+   Works offline on the phone; syncs with the Fidget Stock program on the PC over home Wi-Fi. */
+:root{color-scheme:light dark;
+--bg:light-dark(#ffe4ee,#22121f);--card:light-dark(#fff,#341b30);--ink:light-dark(#3a1830,#fbe6f1);
+--soft:light-dark(#8a5a78,#d3a9c4);--line:light-dark(#f6c3d6,#4d2946);--lil:light-dark(#e9dcff,#3d2a5c);
+--lilink:light-dark(#4b2d86,#d9c8ff);--berry:light-dark(#c2185b,#ff6fa5);--btn:light-dark(#ffd0e1,#4a2443)}
+*{box-sizing:border-box;min-width:0;-webkit-tap-highlight-color:transparent}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 "Nunito","Segoe UI",Roboto,system-ui,sans-serif;overflow-x:clip}
+h1,h2,.num{font-family:"Fredoka","Segoe UI",Roboto,system-ui,sans-serif;font-weight:700}
+.wrap{max-width:1100px;margin:0 auto;padding:env(safe-area-inset-top) max(4vw,14px) 40px}
+header{padding:18px 0 6px;display:flex;flex-wrap:wrap;gap:8px 16px;align-items:end;justify-content:space-between}
+h1{margin:0;font-size:clamp(30px,6vw,42px);line-height:1.05}
+.sum{margin:4px 0 0;color:var(--soft);font-weight:700}
+.sum b{color:var(--ink)}.sum .lw{color:var(--berry)}
+.pill{font-size:14px;font-weight:700;padding:6px 12px;border-radius:99px;background:var(--lil);color:var(--lilink);min-height:36px}
+.pill.bad{background:var(--berry);color:#fff}
+.bar{position:sticky;top:0;z-index:5;background:var(--bg);padding:10px 0 8px;display:grid;gap:8px}
+.row1{display:flex;gap:8px}
+input{font:inherit;font-size:16px;color:var(--ink);background:var(--card);border:2px solid var(--line);border-radius:14px;padding:10px 14px;min-height:46px;width:100%}
+input:focus-visible,button:focus-visible{outline:3px solid var(--berry);outline-offset:2px}
+button{font:inherit;font-weight:700;cursor:pointer;border:0;border-radius:14px;min-height:44px;color:var(--ink);background:var(--btn);padding:0 16px}
+button:disabled{opacity:.4;cursor:default}
+.add{background:var(--berry);color:#fff;white-space:nowrap}
+.chips{display:flex;gap:6px;overflow-x:auto;padding-bottom:2px;scrollbar-width:none}
+.chip{flex:none;min-height:38px;border-radius:99px;padding:0 14px;background:var(--card);border:2px solid var(--line);font-size:15px}
+.chip[aria-pressed=true]{background:var(--lilink);border-color:var(--lilink);color:var(--card)}
+.chip .c{opacity:.7;font-weight:500;margin-left:4px}
+h2{font-size:20px;margin:22px 0 8px;display:flex;gap:10px;align-items:baseline}
+h2 small{font:700 14px "Nunito","Segoe UI",sans-serif;color:var(--soft)}
+.grid{display:grid;gap:8px}
+@media(min-width:900px){.grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
+.item{display:flex;align-items:center;gap:10px;background:var(--card);border-radius:18px;padding:8px 8px 8px 16px;box-shadow:0 2px 0 var(--line)}
+.nm{flex:1;text-align:left;background:none;padding:4px 0;min-height:44px;border-radius:8px}
+.nm span{display:block;font-size:17px;line-height:1.25}
+.nm em{display:block;font-style:normal;font-weight:500;font-size:13px;color:var(--soft)}
+.tag{display:inline-block;font-size:12px;font-style:normal;font-weight:700;color:#fff;background:var(--berry);border-radius:6px;padding:0 6px;margin-left:6px;vertical-align:2px}
+.step{width:48px;height:48px;padding:0;font-size:26px;line-height:1;border-radius:50%;flex:none}
+.num{min-width:56px;text-align:center;font-size:30px;background:none;padding:0;flex:none}
+.item.low .num{color:var(--berry)}
+.empty{background:var(--card);border-radius:18px;padding:28px 20px;text-align:center;color:var(--soft);margin-top:16px}
+.empty strong{display:block;color:var(--ink);font-size:18px;margin-bottom:4px}
+footer{display:flex;flex-wrap:wrap;gap:8px;margin-top:28px;align-items:center;color:var(--soft);font-size:14px}
+.veil{position:fixed;inset:0;background:rgb(40 10 30/.45);display:none;align-items:end;justify-content:center;z-index:20}
+.veil.on{display:flex}
+.sheet{background:var(--card);width:min(520px,100%);border-radius:24px 24px 0 0;padding:20px 20px max(20px,env(safe-area-inset-bottom));display:grid;gap:12px;max-height:92vh;overflow:auto}
+@media(min-width:600px){.veil{align-items:center}.sheet{border-radius:24px}}
+.sheet h3{margin:0;font:700 24px "Fredoka","Segoe UI",sans-serif}
+.sheet p{margin:0}
+label{display:grid;gap:4px;font-weight:700;font-size:14px;color:var(--soft)}
+.two{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:10px}
+.acts{display:flex;flex-wrap:wrap;gap:8px;justify-content:flex-end}
+.del{background:none;color:var(--berry);margin-right:auto;padding:0 6px}
+.save{background:var(--berry);color:#fff}
+.err{color:var(--berry);font-weight:700;font-size:14px}
+.note{color:var(--soft);font-size:14px}
+.big{font:700 22px "Fredoka","Segoe UI",sans-serif;color:var(--ink);background:var(--bg);border-radius:12px;padding:8px 12px;user-select:all}
+textarea{font:14px/1.4 ui-monospace,monospace;width:100%;min-height:200px;border-radius:12px;border:2px solid var(--line);background:var(--bg);color:var(--ink);padding:10px}
+.toast{position:fixed;left:50%;bottom:max(18px,env(safe-area-inset-bottom));transform:translateX(-50%);background:var(--ink);color:var(--card);border-radius:14px;padding:6px 6px 6px 16px;display:none;gap:12px;align-items:center;z-index:30;max-width:calc(100% - 24px)}
+.toast.on{display:flex}.toast button{background:var(--card);color:var(--ink);min-height:38px}
+@media(prefers-reduced-motion:no-preference){.num.bump{animation:b .25s}@keyframes b{50%{transform:scale(1.25)}}}
+</style>
+</head>
+<body>
+<div class="wrap">
+<header>
+ <div><h1>Fidget Stock</h1><p class="sum" id="sum">&nbsp;</p></div>
+ <button class="pill" id="pill">…</button>
+</header>
+<div class="bar">
+ <div class="row1"><input id="q" type="search" placeholder="Search fidgets" aria-label="Search fidgets" autocomplete="off"><button class="add" id="addBtn">+ Add</button></div>
+ <div class="chips" id="chips" role="toolbar" aria-label="Filter"></div>
+</div>
+<main id="list"></main>
+<footer>
+ <button id="copyBtn">Copy stock list</button>
+ <button id="linkBtn">Computer link</button>
+</footer>
+</div>
+
+<div class="veil" id="veil"><form class="sheet" id="form" autocomplete="off">
+ <h3 id="fTitle">Add a fidget</h3>
+ <label>Name<input id="fName" required maxlength="60" placeholder="e.g. Axolotl"></label>
+ <label>Product line<input id="fCat" list="cats" required maxlength="40" placeholder="e.g. Wiggle critters"></label>
+ <datalist id="cats"></datalist>
+ <div class="two">
+  <label>How many in stock<input id="fQty" type="number" inputmode="numeric" min="0" step="1" value="0"></label>
+  <label>Warn me at or below<input id="fLow" type="number" inputmode="numeric" min="0" step="1" value="3"></label>
+ </div>
+ <p class="err" id="fErr" hidden></p>
+ <div class="acts"><button type="button" class="del" id="fDel" hidden>Delete</button><button type="button" id="fCancel">Cancel</button><button class="save" type="submit">Save</button></div>
+</form></div>
+
+<div class="veil" id="sveil"><form class="sheet" id="sform" autocomplete="off">
+ <h3>Computer link</h3>
+ <div id="sPhone">
+  <p class="note">Open <b>Fidget Stock</b> on your PC. It shows an address and a code. Type them here once. Your phone then syncs whenever it's on the home Wi-Fi.</p>
+  <div class="two" style="margin-top:12px">
+   <label>PC address<input id="sAddr" inputmode="url" placeholder="192.168.1.20:8766" autocapitalize="off" spellcheck="false"></label>
+   <label>Code<input id="sKey" placeholder="ABC123" autocapitalize="characters" spellcheck="false" maxlength="12"></label>
+  </div>
+ </div>
+ <div id="sPc" hidden>
+  <p class="note">On your phone, open the Fidget Stock app, tap <b>Computer link</b> and type in:</p>
+  <div class="two" style="margin-top:8px"><label>PC address<span class="big" id="iAddr">…</span></label><label>Code<span class="big" id="iKey">…</span></label></div>
+ </div>
+ <p class="note" id="sState"></p>
+ <div class="acts"><button type="button" id="sClose">Close</button><button class="save" type="submit" id="sGo">Save and sync now</button></div>
+</form></div>
+
+<div class="veil" id="cveil"><div class="sheet">
+ <h3>Stock list</h3>
+ <p class="note">Copying wasn't allowed here, so select the text below and copy it.</p>
+ <textarea id="ctext" readonly></textarea>
+ <div class="acts"><button id="cClose">Done</button></div>
+</div></div>
+
+<div class="toast" id="toast" role="status"><span id="tMsg"></span><button id="tUndo">Undo</button></div>
+
+<script>
+{
+const $=id=>document.getElementById(id);
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const NATIVE=!!(window.Capacitor&&window.Capacitor.isNativePlatform&&window.Capacitor.isNativePlatform());
+const Cap=window.Capacitor;
+const Http=NATIVE?((Cap.Plugins&&Cap.Plugins.CapacitorHttp)||Cap.registerPlugin('CapacitorHttp')):null;
+const CapApp=NATIVE?Cap.registerPlugin('App'):null;
+const SERVED=!NATIVE&&/^https?:$/.test(location.protocol)&&location.port==='8766';
+const ONPC=SERVED&&/^(localhost|127\.0\.0\.1)$/.test(location.hostname);
+const PORT=8766;
+
+// ---- storage: base = what the PC last sent, queue = changes not yet on the PC ----
+const ls={get(k,d){try{const v=localStorage.getItem(k);return v?JSON.parse(v):d}catch{return d}},set(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch{}}};
+let base=ls.get('fs.base',{}),queue=ls.get('fs.queue',[]),cfg=ls.get('fs.cfg',{addr:'',key:''}),lastOk=ls.get('fs.last',0);
+let device=ls.get('fs.device','');if(!device){device=(NATIVE?'phone-':'pc-')+Math.random().toString(36).slice(2,8);ls.set('fs.device',device)}
+const rid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,8);
+const num=v=>{const n=Math.floor(Number(v));return Number.isFinite(n)&&n>=0?n:0};
+const clean=d=>({name:String(d.name||'Unnamed').slice(0,60),cat:String(d.cat||'Other').slice(0,40),qty:num(d.qty),low:num(d.low??3),at:Number(d.at)||0});
+
+function applyOp(items,o){
+ if(o.t==='add'){items[o.id]=clean(o.data)}
+ else if(o.t==='delta'){const it=items[o.id];if(it){it.qty=Math.max(0,it.qty+o.d);it.at=o.at}}
+ else if(o.t==='edit'){items[o.id]=clean({...(items[o.id]||{}),...o.data,at:o.at})}
+ else if(o.t==='del'){delete items[o.id]}
+}
+function view(){const items={};for(const[k,v]of Object.entries(base))items[k]=clean(v);for(const o of queue)applyOp(items,o);
+ return Object.entries(items).map(([id,v])=>({...v,id}))}
+function push(o){o.oid=device+'-'+rid();o.at=Date.now();queue.push(o);ls.set('fs.queue',queue);render();soon(ONPC||SERVED?300:1500)}
+
+// ---- sync with the PC program ----
+let syncing=false,syncErr='',again=false,sTimer=null;
+function target(){
+ if(SERVED)return location.origin;
+ if(!NATIVE||!cfg.addr)return '';
+ let a=cfg.addr.trim().replace(/^https?:\/\//i,'').replace(/\/.*$/,'');
+ if(!/:\d+$/.test(a))a+=':'+PORT;return 'http://'+a;
+}
+async function post(url,body){
+ const headers={'Content-Type':'application/json','X-Key':(cfg.key||'').trim().toUpperCase()};
+ if(Http){const r=await Http.request({url,method:'POST',headers,data:body,connectTimeout:4000,readTimeout:8000});
+  if(r.status!==200)throw{status:r.status};return typeof r.data==='string'?JSON.parse(r.data):r.data}
+ const ac=new AbortController();const t=setTimeout(()=>ac.abort(),8000);
+ try{const r=await fetch(url,{method:'POST',headers,body:JSON.stringify(body),signal:ac.signal});if(!r.ok)throw{status:r.status};return await r.json()}finally{clearTimeout(t)}
+}
+function soon(ms){clearTimeout(sTimer);sTimer=setTimeout(sync,ms)}
+async function sync(){
+ const url=target();if(!url){setPill();return}
+ if(syncing){again=true;return}
+ syncing=true;const sent=queue.slice();for(const o of sent)o.sent=1;ls.set('fs.queue',queue);setPill();
+ try{
+  const res=await post(url+'/api/sync',{device,ops:sent});
+  if(!res||typeof res.items!=='object')throw{status:0};
+  base=res.items;const done=new Set(sent.map(o=>o.oid));queue=queue.filter(o=>!done.has(o.oid));
+  ls.set('fs.base',base);ls.set('fs.queue',queue);lastOk=Date.now();ls.set('fs.last',lastOk);syncErr='';
+ }catch(e){syncErr=e&&e.status===403?'code':'reach'}
+ finally{syncing=false;render();if(again||(!syncErr&&queue.length)){again=false;soon(400)}}
+}
+const ago=t=>{if(!t)return'never';const m=Math.round((Date.now()-t)/60000);if(m<1)return'just now';if(m<60)return m+' min ago';const h=Math.round(m/60);if(h<24)return h+' h ago';const d=Math.round(h/24);return d<30?d+' d ago':new Date(t).toLocaleDateString('en-AU')};
+function setPill(){const p=$('pill');let t,bad=false;const n=queue.length;
+ if(!target()){t=NATIVE?'Link to computer':'Saved on this device';bad=NATIVE}
+ else if(syncing)t='Syncing…';
+ else if(syncErr==='code'){t='Wrong code';bad=true}
+ else if(syncErr==='reach'){t=n?`${n} change${n>1?'s':''} waiting`:'PC not found';bad=ONPC}
+ else t='Synced';
+ p.textContent=t;p.classList.toggle('bad',bad);
+ const st=$('sState');
+ if(st)st.textContent=(syncErr==='code'?'The code was not accepted. Check it on the PC. ':syncErr==='reach'?(ONPC?'The Fidget Stock program on this PC is not running. ':'Can\'t reach the PC right now. Is Fidget Stock open on it, and is your phone on the home Wi-Fi? '):'')+`Last synced ${ago(lastOk)}.`+(n?` ${n} change${n>1?'s':''} waiting to sync.`:'');
+}
+
+// ---- screen ----
+let filter='all',editId=null;
+function render(){
+ const all=view();const total=all.reduce((s,i)=>s+i.qty,0),lows=all.filter(i=>i.qty<=i.low).length;
+ $('sum').innerHTML=`<b>${total}</b> pieces · <b>${all.length}</b> designs · <span class="lw">${lows} running low</span>`;
+ const cats=[...new Set(all.map(i=>i.cat))].sort((a,b)=>a.localeCompare(b));
+ $('cats').innerHTML=cats.map(c=>`<option value="${esc(c)}">`).join('');
+ if(filter!=='all'&&filter!=='low'&&!cats.includes(filter))filter='all';
+ const chip=(k,l,c)=>`<button class="chip" data-f="${esc(k)}" aria-pressed="${filter===k}">${esc(l)}<span class="c">${c}</span></button>`;
+ $('chips').innerHTML=chip('all','All',all.length)+chip('low','Running low',lows)+cats.map(c=>chip(c,c,all.filter(i=>i.cat===c).length)).join('');
+ const q=$('q').value.trim().toLowerCase();
+ const show=all.filter(i=>(filter==='all'||(filter==='low'?i.qty<=i.low:i.cat===filter))&&(!q||(i.name+' '+i.cat).toLowerCase().includes(q)));
+ const groups=[];for(const c of cats){const g=show.filter(i=>i.cat===c).sort((a,b)=>a.name.localeCompare(b.name));if(g.length)groups.push([c,g])}
+ const f=document.activeElement&&document.activeElement.closest&&document.activeElement.closest('[data-id]');const fk=f&&[f.dataset.id,f.dataset.a];
+ if(!all.length)$('list').innerHTML=`<div class="empty"><strong>No fidgets yet</strong>${NATIVE&&!cfg.addr?'Tap “Link to computer” to bring in your stock from the PC, or tap “+ Add”.':'Tap “+ Add” to start your stock list.'}</div>`;
+ else if(!groups.length)$('list').innerHTML=`<div class="empty"><strong>Nothing matches</strong>${filter==='low'?'Nothing is running low. Nice!':'Try another search or filter.'}</div>`;
+ else $('list').innerHTML=groups.map(([c,g])=>`<h2>${esc(c)} <small>${g.reduce((s,i)=>s+i.qty,0)} pieces</small></h2><div class="grid">${g.map(row).join('')}</div>`).join('');
+ if(fk){const el=[...document.querySelectorAll('[data-id]')].find(e=>e.dataset.id===fk[0]&&e.dataset.a===fk[1]);el&&el.focus({preventScroll:true})}
+ setPill();
+}
+function row(it){const q=it.qty,low=q<=it.low,id=esc(it.id);
+ return `<div class="item${low?' low':''}">
+ <button class="nm" data-id="${id}" data-a="edit"><span>${esc(it.name)}${q===0?'<i class="tag">Out</i>':low?'<i class="tag">Low</i>':''}</span><em>Warn at ${it.low}${it.at?' · changed '+ago(it.at):''}</em></button>
+ <button class="step" data-id="${id}" data-a="dec" aria-label="One less ${esc(it.name)}"${q===0?' disabled':''}>−</button>
+ <button class="num" data-id="${id}" data-a="edit" aria-label="${q} in stock, edit">${q}</button>
+ <button class="step" data-id="${id}" data-a="inc" aria-label="One more ${esc(it.name)}">+</button></div>`}
+
+function bump(id,d){const it=view().find(i=>i.id===id);if(!it||(d<0&&it.qty===0))return;
+ const last=queue[queue.length-1];
+ if(last&&last.t==='delta'&&last.id===id&&!last.sent&&Date.now()-last.at<5000){last.d+=d;last.at=Date.now();ls.set('fs.queue',queue);render();soon(ONPC||SERVED?300:1500)}
+ else push({t:'delta',id,d});
+ const n=[...document.querySelectorAll('.num')].find(e=>e.dataset.id===id);if(n){n.classList.remove('bump');void n.offsetWidth;n.classList.add('bump')}
+}
+
+const sheets=['veil','sveil','cveil'];
+const anyOpen=()=>sheets.some(s=>$(s).classList.contains('on'));
+const closeAll=()=>{sheets.forEach(s=>$(s).classList.remove('on'));editId=null};
+function openForm(id){
+ editId=id;const it=id?view().find(i=>i.id===id):null;
+ $('fTitle').textContent=it?'Edit '+it.name:'Add a fidget';
+ $('fName').value=it?it.name:'';$('fCat').value=it?it.cat:(filter!=='all'&&filter!=='low'?filter:'');
+ $('fQty').value=it?it.qty:0;$('fLow').value=it?it.low:3;$('fDel').hidden=!it;$('fErr').hidden=true;
+ $('veil').classList.add('on');if(!NATIVE)setTimeout(()=>(it?$('fQty'):$('fName')).focus(),30);
+}
+async function openLink(){
+ $('sPhone').hidden=SERVED;$('sPc').hidden=!SERVED;$('sGo').textContent=SERVED?'Sync now':'Save and sync now';
+ $('sAddr').value=cfg.addr||'';$('sKey').value=cfg.key||'';setPill();$('sveil').classList.add('on');
+ if(SERVED){try{const r=await fetch('/api/info');const j=await r.json();$('iAddr').textContent=j.addr;$('iKey').textContent=j.key}catch{$('iAddr').textContent='Open this on the PC';$('iKey').textContent='—'}}
+}
+
+let undoFn=null,tt=null;
+function toast(msg,undo){$('tMsg').textContent=msg;undoFn=undo;$('tUndo').hidden=!undo;$('toast').classList.add('on');clearTimeout(tt);tt=setTimeout(()=>$('toast').classList.remove('on'),6000)}
+
+$('list').addEventListener('click',e=>{const b=e.target.closest('[data-a]');if(!b)return;const id=b.dataset.id;
+ if(b.dataset.a==='inc')bump(id,1);else if(b.dataset.a==='dec')bump(id,-1);else openForm(id)});
+$('chips').addEventListener('click',e=>{const b=e.target.closest('[data-f]');if(b){filter=b.dataset.f;render()}});
+$('q').addEventListener('input',render);
+$('addBtn').addEventListener('click',()=>openForm(null));
+$('pill').addEventListener('click',openLink);$('linkBtn').addEventListener('click',openLink);
+$('fCancel').addEventListener('click',closeAll);$('sClose').addEventListener('click',closeAll);
+for(const s of sheets)$(s).addEventListener('click',e=>{if(e.target===$(s))closeAll()});
+document.addEventListener('keydown',e=>{if(e.key==='Escape')closeAll()});
+$('form').addEventListener('submit',e=>{e.preventDefault();
+ const name=$('fName').value.trim(),cat=$('fCat').value.trim();
+ if(!name||!cat){$('fErr').textContent='Give it a name and a product line.';$('fErr').hidden=false;return}
+ const data={name,cat,qty:num($('fQty').value),low:num($('fLow').value)};
+ if(editId)push({t:'edit',id:editId,data});else{push({t:'add',id:rid(),data});toast('Added '+name,null)}
+ closeAll();
+});
+$('fDel').addEventListener('click',()=>{const it=view().find(i=>i.id===editId);if(!it)return;
+ const keep={name:it.name,cat:it.cat,qty:it.qty,low:it.low};closeAll();push({t:'del',id:it.id});
+ toast('Deleted '+it.name,()=>push({t:'add',id:it.id,data:keep}));
+});
+$('tUndo').addEventListener('click',()=>{undoFn&&undoFn();undoFn=null;$('toast').classList.remove('on')});
+$('sform').addEventListener('submit',e=>{e.preventDefault();
+ if(!SERVED){cfg={addr:$('sAddr').value.trim(),key:$('sKey').value.trim().toUpperCase()};ls.set('fs.cfg',cfg)}
+ syncErr='';sync();
+});
+$('copyBtn').addEventListener('click',async()=>{
+ const all=view();const cats=[...new Set(all.map(i=>i.cat))].sort((a,b)=>a.localeCompare(b));
+ let txt='Fidget stock, '+new Date().toLocaleDateString('en-AU')+'\n';
+ for(const c of cats){txt+='\n'+c+'\n';for(const i of all.filter(x=>x.cat===c).sort((a,b)=>a.name.localeCompare(b.name)))txt+=`  ${i.name}: ${i.qty}${i.qty<=i.low?'  (low)':''}\n`}
+ txt+=`\nTotal: ${all.reduce((s,i)=>s+i.qty,0)} pieces\n`;
+ try{await navigator.clipboard.writeText(txt);toast('Stock list copied',null)}catch{$('ctext').value=txt;$('cveil').classList.add('on')}
+});
+$('cClose').addEventListener('click',closeAll);
+
+// Phone: Back closes a sheet first, then leaves the app. Sync when the app comes back.
+if(CapApp){
+ CapApp.addListener('backButton',()=>{if(anyOpen())closeAll();else CapApp.exitApp()});
+ CapApp.addListener('resume',()=>sync());
+}
+document.addEventListener('visibilitychange',()=>{if(!document.hidden)sync()});
+setInterval(()=>{if(!document.hidden&&!anyOpen())sync()},SERVED?4000:20000);
+setInterval(()=>{if(!anyOpen())render()},60000);
+render();sync();
+}
+</script>
+</body>
+</html>
